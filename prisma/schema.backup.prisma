@@ -1,0 +1,232 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Property {
+  id                      String                    @id
+  title                   String
+  description             String?
+  address                 String
+  city                    String
+  state                   String
+  zipCode                 String
+  country                 String
+  bedrooms                Int?
+  bathrooms               Float?
+  area                    Float?
+  price                   Float
+  currency                String                    @default("USD")
+  images                  String[]                  @default([])
+  tenantId                String
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime
+  propertyType            String
+  listingType             String
+  status                  String                    @default("AVAILABLE")
+  Tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  PropertyAgentAssignment PropertyAgentAssignment[]
+  PropertyAmenity         PropertyAmenity[]
+  PropertyDocument        PropertyDocument[]
+  PropertyInquiry         PropertyInquiry[]
+  PropertyLease           PropertyLease[]
+  PropertyMaintenance     PropertyMaintenance[]
+  PropertyViewing         PropertyViewing[]
+
+  @@index([city])
+  @@index([status])
+  @@index([tenantId])
+}
+
+model PropertyAgent {
+  id                      String                    @id
+  tenantId                String
+  userId                  String?                   @unique
+  name                    String
+  email                   String
+  phone                   String
+  licenseNumber           String?
+  commission              Float?
+  isActive                Boolean                   @default(true)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime
+  Tenant                  Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  User                    User?                     @relation(fields: [userId], references: [id])
+  PropertyAgentAssignment PropertyAgentAssignment[]
+
+  @@index([email])
+  @@index([tenantId])
+}
+
+model PropertyAgentAssignment {
+  id            String        @id
+  propertyId    String
+  agentId       String
+  role          String        @default("PRIMARY")
+  assignedAt    DateTime      @default(now())
+  PropertyAgent PropertyAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  Property      Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([agentId])
+  @@index([propertyId])
+}
+
+model PropertyAmenity {
+  id          String   @id
+  propertyId  String
+  name        String
+  description String?
+  Property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+model PropertyDocument {
+  id         String   @id
+  propertyId String
+  title      String
+  fileUrl    String
+  fileType   String
+  uploadedAt DateTime @default(now())
+  Property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+model PropertyInquiry {
+  id         String   @id
+  propertyId String
+  name       String
+  email      String
+  phone      String?
+  message    String
+  status     String   @default("NEW")
+  createdAt  DateTime @default(now())
+  Property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+model PropertyLease {
+  id              String   @id
+  propertyId      String
+  tenantName      String
+  tenantEmail     String
+  tenantPhone     String?
+  startDate       DateTime
+  endDate         DateTime
+  monthlyRent     Float
+  securityDeposit Float?
+  status          String   @default("ACTIVE")
+  contractUrl     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime
+  Property        Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+model PropertyMaintenance {
+  id          String    @id
+  propertyId  String
+  title       String
+  description String
+  priority    Priority  @default(MEDIUM)
+  status      String    @default("PENDING")
+  assignedTo  String?
+  cost        Float?
+  reportedAt  DateTime  @default(now())
+  completedAt DateTime?
+  Property    Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+model PropertyViewing {
+  id          String   @id
+  propertyId  String
+  clientName  String
+  clientEmail String
+  clientPhone String?
+  scheduledAt DateTime
+  notes       String?
+  createdAt   DateTime @default(now())
+  status      String   @default("SCHEDULED")
+  Property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([scheduledAt])
+}
+
+model Tenant {
+  id              String          @id
+  name            String
+  subdomain       String          @unique
+  domain          String?         @unique
+  status          TenantStatus    @default(ACTIVE)
+  plan            String          @default("starter")
+  settings        Json?
+  logo            String?
+  primaryColor    String          @default("#3b82f6")
+  companyName     String
+  subscriptionEnd DateTime?
+  trialEnd        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime
+  Property        Property[]
+  PropertyAgent   PropertyAgent[]
+  User            User[]
+
+  @@index([domain])
+  @@index([subdomain])
+}
+
+model User {
+  id            String         @id
+  email         String         @unique
+  password      String
+  name          String
+  avatar        String?
+  isActive      Boolean        @default(true)
+  isSuperAdmin  Boolean        @default(false)
+  tenantId      String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime
+  PropertyAgent PropertyAgent?
+  Tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([tenantId])
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CREDIT_CARD
+  DEBIT_CARD
+  CHECK
+  PAYPAL
+  STRIPE
+  OTHER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  TRIAL
+  CANCELLED
+}
